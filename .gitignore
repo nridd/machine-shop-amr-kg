@@ -1,0 +1,18 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Saved Blackboard page (no project content)
+_20921557_1.html
+
+# Large raw data (keep small samples in data/sample/)
+data/raw/
