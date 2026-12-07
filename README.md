@@ -58,6 +58,14 @@ Each run writes:
 
    For the localization-noise test, simulate with `--noise-std 0.3` and add `--observed` to the `kg` command.
 
+5. Run the repeated experiments with statistics (about a minute on 8 cores):
+
+   ```bash
+   python -m experiments --out data/experiments
+   ```
+
+   This runs 20 paired replicates per layout (each a random 80% of the work orders with a fresh robot seed, at the same move rate), a fleet-size sweep (5–12 robots), and the localization-noise test on every replicate. It writes `results.md` (tables with 95% confidence intervals, paired t-tests and Wilcoxon signed-rank tests), the per-run CSVs, and two charts.
+
 ## The knowledge graph
 
 [`kg/`](kg/) turns a run folder ([format](docs/data-format.md)) into one `networkx` graph with three layers:

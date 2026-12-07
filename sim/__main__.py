@@ -13,10 +13,8 @@ from pathlib import Path
 
 import numpy as np
 
-from . import (
-    SimConfig, add_localization_noise, build_floor, flow_table, layout_cost, load_log,
-    moves_to_tasks, part_moves, simulate,
-)
+from . import flow_table, layout_cost, load_log, part_moves
+from .run import run_once
 
 DEFAULT_LOG = Path("data/raw/Production_Data.csv")
 
@@ -32,36 +30,26 @@ def main(argv: list[str] | None = None) -> None:
                    help="replay the log this many times faster than real time")
     p.add_argument("--noise-std", type=float, default=0.0,
                    help="localization noise std in metres (adds x_obs/y_obs columns)")
-    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--seed", type=int, default=0, help="seed for robot choices and noise")
+    p.add_argument("--layout-seed", type=int, default=0,
+                   help="seed for the flow layout search (keep fixed to compare runs on one floor)")
     p.add_argument("--out", type=Path, required=True, help="output directory")
     a = p.parse_args(argv)
 
     log = load_log(a.log)
     moves = part_moves(log)
     flows = flow_table(moves)
-    floor = build_floor(sorted(log["Resource"].unique()), flows, a.layout, seed=a.seed)
-    tasks = moves_to_tasks(moves, floor, a.speedup)
-    res = simulate(floor, tasks, SimConfig(robots=a.robots, seed=a.seed))
-    positions = res.positions
-    if a.noise_std > 0:
-        positions = add_localization_noise(positions, a.noise_std, seed=a.seed)
+    res = run_once(moves, flows, sorted(log["Resource"].unique()), layout=a.layout,
+                   robots=a.robots, speedup=a.speedup, seed=a.seed,
+                   layout_seed=a.layout_seed, noise_std=a.noise_std)
+    floor, positions = res.floor, res.positions
 
     out = a.out
     out.mkdir(parents=True, exist_ok=True)
     positions.to_csv(out / "positions.csv", index=False)
     res.tasks.to_csv(out / "tasks.csv", index=False)
     flows.to_csv(out / "flows.csv", index=False)
-    (out / "layout.json").write_text(json.dumps({
-        "height": floor.h, "width": floor.w, "cell_size_m": floor.cell_size_m,
-        "layout": a.layout,
-        "grid": ["".join("." if c else "@" for c in row) for row in floor.free],
-        "sites": [{
-            "name": s.name, "code": s.code, "kind": s.kind,
-            "r0": s.r0, "c0": s.c0, "h": s.h, "w": s.w,
-            "dock_in": list(s.dock_in), "dock_out": list(s.dock_out),
-        } for s in floor.sites.values()],
-        "parking": [list(c) for c in res.homes],
-    }, indent=1))
+    (out / "layout.json").write_text(json.dumps(res.layout, indent=1))
     (out / "run_config.json").write_text(json.dumps(
         {k: str(v) if isinstance(v, Path) else v for k, v in vars(a).items()}, indent=2))
 
