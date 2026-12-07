@@ -1,0 +1,321 @@
+<title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: control strip over side-by-side shop floors, live stats under each floor.
+   Palette: sealed concrete floor, machine-grey castings, safety-yellow floor tape. */
+:root {
+  --bg: #eef0f1; --panel: #ffffff; --fg: #1c2125; --muted: #5a646b; --line: #d3d8db;
+  --floor: #e3e6e8; --machine: #5c6c79; --label: #ffffff; --tape: #e3a600; --tape-ink: #1c2125;
+  --heat: #d9480f; --warn: #c92a2a; --focus: #1c7ed6;
+  --s-idle: #8a949b; --s-to_pick: #1c7ed6; --s-loading: #0b7285; --s-to_drop: #6741d9;
+  --s-unloading: #2b8a3e; --s-to_home: #9c6644;
+  --f-display: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #14181b; --panel: #1c2226; --fg: #e5e8ea; --muted: #9aa4ab; --line: #2d353b;
+  --floor: #252c31; --machine: #4f5f6c; --label: #eef1f3; --tape: #f2b705; --tape-ink: #14181b;
+  --heat: #ff7a33; --warn: #ff6b6b; --focus: #4dabf7;
+  --s-idle: #77828a; --s-to_pick: #4dabf7; --s-loading: #3bc9db; --s-to_drop: #9775fa;
+  --s-unloading: #51cf66; --s-to_home: #d4a373; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #14181b; --panel: #1c2226; --fg: #e5e8ea; --muted: #9aa4ab; --line: #2d353b;
+  --floor: #252c31; --machine: #4f5f6c; --label: #eef1f3; --tape: #f2b705; --tape-ink: #14181b;
+  --heat: #ff7a33; --warn: #ff6b6b; --focus: #4dabf7;
+  --s-idle: #77828a; --s-to_pick: #4dabf7; --s-loading: #3bc9db; --s-to_drop: #9775fa;
+  --s-unloading: #51cf66; --s-to_home: #d4a373; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1320px; margin: 0 auto; padding-block: 28px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 20px; }
+h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(28px, 4vw, 40px); line-height: 1.05;
+  margin: 0; letter-spacing: 0.01em; text-wrap: balance; }
+.lede { margin: 6px 0 0; color: var(--muted); max-width: 75ch; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+button, select { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 7px; padding: 6px 12px; cursor: pointer; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#play { min-width: 84px; font-weight: 600; background: var(--tape); color: var(--tape-ink); border-color: transparent; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; background: transparent; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.scrub { display: flex; align-items: center; gap: 10px; flex: 1 1 260px; min-width: 0; }
+.scrub input { flex: 1; min-width: 0; accent-color: var(--tape); }
+.clock { font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-size: 14px; white-space: nowrap; }
+label.inline { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.ring { width: 10px; height: 10px; border-radius: 50%; display: inline-block; box-shadow: 0 0 0 2px var(--warn) inset; }
+.sq { width: 10px; height: 10px; display: inline-block; border-radius: 2px; }
+.runs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 20px; }
+.run { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 12px; min-width: 0; }
+.run h2 { font-family: var(--f-display); font-weight: 600; font-size: 22px; margin: 0; letter-spacing: 0.01em; }
+.run .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.floor { width: 100%; overflow-x: auto; }
+canvas { display: block; max-width: 100%; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.stat { display: grid; gap: 2px; }
+.stat .v { font-family: var(--f-mono); font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 500; }
+.stat .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+@media (max-width: 520px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.note { font-size: 13px; color: var(--muted); max-width: 85ch; margin: 0; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>__TITLE__</h1>
+    <p class="lede" id="lede"></p>
+  </header>
+
+  <div class="controls" role="group" aria-label="Playback">
+    <button id="play" type="button">Play</button>
+    <label class="inline" for="speed">Speed
+      <select id="speed">
+        <option value="10">10×</option><option value="60" selected>60×</option>
+        <option value="300">300×</option><option value="1200">1200×</option>
+      </select>
+    </label>
+    <div class="scrub">
+      <input id="t" type="range" min="0" max="0" value="0" aria-label="Time">
+      <span class="clock" id="clock">0:00</span>
+    </div>
+    <div class="seg" role="group" aria-label="View">
+      <button type="button" data-view="robots" aria-pressed="true">Robots</button>
+      <button type="button" data-view="traffic" aria-pressed="false">Traffic heat</button>
+      <button type="button" data-view="waiting" aria-pressed="false">Waiting heat</button>
+    </div>
+  </div>
+
+  <div class="legend" id="legend"></div>
+  <div class="runs" id="runs"></div>
+  <p class="note" id="note"></p>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const STATE_LABEL = { idle: "Parked", to_pick: "Driving to pick up", loading: "Loading parts",
+  to_drop: "Carrying parts", unloading: "Unloading", to_home: "Returning to park" };
+const LEGENDS = {
+  robots: () => DATA.states.map(s => `<span><i class="dot" style="background:var(--s-${s})"></i>${STATE_LABEL[s]}</span>`).join("")
+    + `<span><i class="ring"></i>Waiting for a robot ahead</span>`
+    + `<span><i class="sq" style="background:var(--tape)"></i>Busy machine (more yellow = more part moves in and out)</span>`,
+  traffic: () => `<span><i class="sq" style="background:var(--heat)"></i>Robot-seconds spent driving through each square metre so far (same scale on both floors)</span>`,
+  waiting: () => `<span><i class="sq" style="background:var(--warn)"></i>Robot-seconds spent stuck waiting in each square metre so far (same scale on both floors)</span>`,
+};
+const DRIVING = new Set([1, 3, 5]);
+
+function decode(b64) { const s = atob(b64); const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+
+const runs = DATA.runs.map(r => {
+  const f = decode(r.frames), n = r.robots.length;
+  const drivePrefix = new Int32Array(r.steps + 1), waitPrefix = new Int32Array(r.steps + 1);
+  for (let t = 0; t < r.steps; t++) {
+    let m = 0, w = 0;
+    for (let i = 0; i < n; i++) {
+      const c = f[(t * n + i) * 3 + 2];
+      if (DRIVING.has(c & 7)) { m++; if (c & 8) w++; }
+    }
+    drivePrefix[t + 1] = drivePrefix[t] + m; waitPrefix[t + 1] = waitPrefix[t] + w;
+  }
+  const maxMoves = Math.max(1, ...r.sites.filter(s => s.kind !== "Store" && s.kind !== "Shipping").map(s => s.moves));
+  return { ...r, f, n, drivePrefix, waitPrefix, maxMoves,
+    traffic: new Float32Array(r.h * r.w), waiting: new Float32Array(r.h * r.w), heatT: -1 };
+});
+const steps = Math.min(...runs.map(r => r.steps));
+
+function fmt(sec) { sec = Math.round(sec); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0"); }
+
+const r0 = runs[0];
+document.getElementById("lede").textContent =
+  `Autonomous mobile robots carrying parts between ${r0.sites.length - 2} machines and work stations, driven by a real three-month production log `
+  + `(${r0.created.length.toLocaleString()} part moves, replayed ${DATA.speedup}× faster than real time). `
+  + `Both floors hold the same machines and get the same moves; only the machine placement differs. One grid square is one metre.`;
+
+// ---- DOM --------------------------------------------------------------
+const runsEl = document.getElementById("runs");
+runs.forEach(r => {
+  const el = document.createElement("section");
+  el.className = "run";
+  el.innerHTML = `<div><h2>${r.label}</h2><div class="sub">${r.robots.length} robots · ${r.w} × ${r.h} m floor · ${fmt(r.steps)} simulated</div></div>
+    <div class="floor"><canvas aria-label="${r.label} shop floor"></canvas></div>
+    <div class="stats">
+      <div class="stat"><span class="v" data-k="done">0</span><span class="k">Moves done</span></div>
+      <div class="stat"><span class="v" data-k="lead">–</span><span class="k">Median move time</span></div>
+      <div class="stat"><span class="v" data-k="wait">–</span><span class="k">Driving time waiting</span></div>
+      <div class="stat"><span class="v" data-k="busy">0</span><span class="k">Robots busy now</span></div>
+    </div>`;
+  runsEl.appendChild(el);
+  r.canvas = el.querySelector("canvas");
+  r.stat = {};
+  for (const k of ["done", "lead", "wait", "busy"]) r.stat[k] = el.querySelector(`[data-k="${k}"]`);
+});
+
+const slider = document.getElementById("t"), clock = document.getElementById("clock");
+const playBtn = document.getElementById("play"), speedSel = document.getElementById("speed");
+slider.max = steps - 1;
+let view = "robots", t = Math.min(3600, steps - 1), playing = false, last = 0;
+slider.value = t;
+
+document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => {
+  view = b.dataset.view;
+  document.querySelectorAll("[data-view]").forEach(x => x.setAttribute("aria-pressed", x === b));
+  document.getElementById("legend").innerHTML = LEGENDS[view]();
+  draw();
+}));
+document.getElementById("legend").innerHTML = LEGENDS.robots();
+slider.addEventListener("input", () => { t = +slider.value; draw(); });
+playBtn.addEventListener("click", () => {
+  playing = !playing;
+  if (playing && t >= steps - 1) t = 0;
+  playBtn.textContent = playing ? "Pause" : "Play";
+  last = performance.now();
+  if (playing) requestAnimationFrame(tick);
+});
+
+function tick(now) {
+  if (!playing) return;
+  t = Math.min(steps - 1, t + (now - last) / 1000 * +speedSel.value);
+  last = now;
+  slider.value = Math.floor(t);
+  draw();
+  if (t >= steps - 1) { playing = false; playBtn.textContent = "Play"; return; }
+  requestAnimationFrame(tick);
+}
+
+// ---- drawing ------------------------------------------------------------
+const css = {};
+function readColors() {
+  const s = getComputedStyle(document.documentElement);
+  for (const k of ["floor", "machine", "label", "tape", "tape-ink", "heat", "warn", "panel", "f-body", ...DATA.states.map(x => "s-" + x)])
+    css[k] = s.getPropertyValue("--" + k).trim();
+}
+
+function updateHeat(r, step) {
+  if (r.heatT > step) { r.traffic.fill(0); r.waiting.fill(0); r.heatT = -1; }
+  for (let s = r.heatT + 1; s <= step; s++) {
+    for (let i = 0; i < r.n; i++) {
+      const o = (s * r.n + i) * 3, c = r.f[o + 2];
+      if (DRIVING.has(c & 7)) {
+        const cell = r.f[o] * r.w + r.f[o + 1];
+        r.traffic[cell]++;
+        if (c & 8) r.waiting[cell]++;
+      }
+    }
+  }
+  r.heatT = step;
+}
+
+function sizeCanvas(r) {
+  const avail = r.canvas.parentElement.clientWidth || 400;
+  const cs = Math.max(4, Math.floor(avail / r.w));
+  const dpr = window.devicePixelRatio || 1;
+  if (r.cs !== cs || r.dpr !== dpr) {
+    r.cs = cs; r.dpr = dpr;
+    r.canvas.width = r.w * cs * dpr; r.canvas.height = r.h * cs * dpr;
+    r.canvas.style.width = r.w * cs + "px"; r.canvas.style.height = r.h * cs + "px";
+  }
+}
+
+function draw() {
+  const step = Math.floor(t);
+  clock.textContent = `${fmt(step)} / ${fmt(steps - 1)}`;
+  let heatMax = 1;
+  if (view !== "robots") {
+    runs.forEach(r => updateHeat(r, step));
+    for (const r of runs) for (const v of r[view]) if (v > heatMax) heatMax = v;
+  }
+  runs.forEach(r => { drawRun(r, step, heatMax); drawStats(r, step); });
+}
+
+function drawSites(g, r, cs) {
+  for (const s of r.sites) {
+    const x = s.c0 * cs, y = s.r0 * cs, w = s.w * cs, h = s.h * cs;
+    g.fillStyle = css.machine; g.fillRect(x + 1, y + 1, w - 2, h - 2);
+    let ink = css.label;
+    if (view === "robots" && s.kind !== "Store" && s.kind !== "Shipping") {
+      const a = 0.1 + 0.8 * Math.sqrt(s.moves / r.maxMoves);
+      g.globalAlpha = a; g.fillStyle = css.tape; g.fillRect(x + 1, y + 1, w - 2, h - 2); g.globalAlpha = 1;
+      if (a > 0.5) ink = css["tape-ink"];
+    }
+    if (s.kind === "Store" || s.kind === "Shipping") {
+      g.fillStyle = css.tape; g.fillRect(x + 1, y + 1, w - 2, h - 2); ink = css["tape-ink"];
+    }
+    const fs = Math.max(8, Math.min(Math.floor(cs * 1.1), Math.floor(w / Math.max(2.4, s.code.length * 0.62))));
+    g.fillStyle = ink; g.font = `600 ${fs}px ${css["f-body"]}`;
+    g.textAlign = "center"; g.textBaseline = "middle";
+    if (s.kind === "Store" || s.kind === "Shipping") {
+      g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(-Math.PI / 2);
+      g.fillText(s.code, 0, 1); g.restore();
+    } else g.fillText(s.code, x + w / 2, y + h / 2 + 1);
+  }
+}
+
+function drawRun(r, step, heatMax) {
+  sizeCanvas(r);
+  const g = r.canvas.getContext("2d"), cs = r.cs;
+  g.setTransform(r.dpr, 0, 0, r.dpr, 0, 0);
+  g.fillStyle = css.floor; g.fillRect(0, 0, r.w * cs, r.h * cs);
+
+  if (view !== "robots") {
+    const arr = r[view];
+    g.fillStyle = view === "traffic" ? css.heat : css.warn;
+    for (let i = 0; i < arr.length; i++) if (arr[i] > 0) {
+      g.globalAlpha = Math.min(1, 0.06 + 0.94 * Math.sqrt(arr[i] / heatMax));
+      g.fillRect((i % r.w) * cs, Math.floor(i / r.w) * cs, cs, cs);
+    }
+    g.globalAlpha = 1;
+  }
+  drawSites(g, r, cs);
+  if (view !== "robots") return;
+
+  const frac = t - step, nxt = Math.min(step + 1, r.steps - 1);
+  for (let i = 0; i < r.n; i++) {
+    const a = (step * r.n + i) * 3, b = (nxt * r.n + i) * 3;
+    const y = r.f[a] + (r.f[b] - r.f[a]) * frac, x = r.f[a + 1] + (r.f[b + 1] - r.f[a + 1]) * frac;
+    const c = r.f[a + 2], st = DATA.states[c & 7];
+    const cx = x * cs + cs / 2, cy = y * cs + cs / 2, rad = cs * 0.42;
+    g.beginPath(); g.arc(cx, cy, rad, 0, Math.PI * 2);
+    g.fillStyle = css["s-" + st]; g.fill();
+    g.lineWidth = Math.max(1, cs / 10); g.strokeStyle = css.panel; g.stroke();
+    if (c & 8) { g.beginPath(); g.arc(cx, cy, rad + cs * 0.16, 0, Math.PI * 2);
+      g.lineWidth = Math.max(1.5, cs / 6); g.strokeStyle = css.warn; g.stroke(); }
+  }
+}
+
+function drawStats(r, step) {
+  let done = 0, created = 0; const lead = [];
+  for (let i = 0; i < r.doneAt.length; i++) {
+    if (r.created[i] <= step) created++;
+    if (r.doneAt[i] >= 0 && r.doneAt[i] <= step) { done++; lead.push(r.doneAt[i] - r.created[i]); }
+  }
+  lead.sort((a, b) => a - b);
+  const med = lead.length ? lead[Math.floor((lead.length - 1) / 2)] : null;
+  const dv = r.drivePrefix[step + 1], wt = r.waitPrefix[step + 1];
+  let busy = 0; for (let i = 0; i < r.n; i++) if ((r.f[(step * r.n + i) * 3 + 2] & 7) !== 0) busy++;
+  r.stat.done.textContent = `${done.toLocaleString()} / ${created.toLocaleString()}`;
+  r.stat.lead.textContent = med === null ? "–" : med + " s";
+  r.stat.wait.textContent = dv ? Math.round(100 * wt / dv) + "%" : "–";
+  r.stat.busy.textContent = `${busy} / ${r.n}`;
+}
+
+document.getElementById("note").textContent =
+  "Move time runs from when the parts are ready at one machine to when a robot unloads them at the next. "
+  + "Production data: D. Levy (2014), Production Analysis with Process Mining Technology, 4TU.ResearchData, doi:10.4121/uuid:68726926-5ac5-4fab-b873-ee76ea412399. "
+  + "The plant's real floor plan is not public; both floors are generated.";
+
+readColors();
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => { readColors(); draw(); });
+new MutationObserver(() => { readColors(); draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+new ResizeObserver(() => draw()).observe(runsEl);
+document.fonts?.ready.then(() => { readColors(); draw(); });
+draw();
+</script>

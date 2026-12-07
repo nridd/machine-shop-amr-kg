@@ -1,12 +1,54 @@
-# Warehouse Robot Movement Knowledge Graph
+# Machine Shop AMR Knowledge Graph
 
 Data mining course project (Topic 2: Spatial Knowledge Graph Builder Path).
 
-This project turns warehouse map data and autonomous mobile robot (AMR) movement logs into a knowledge graph with `networkx`. The graph shows how robots move through a warehouse and points to optimizations a warehouse manager could make.
+This project turns a machine-shop floor layout and autonomous mobile robot (AMR) movement data into a knowledge graph with `networkx`. The graph shows how robots carry parts between machines and points to optimizations a plant manager could make, such as where to put machines and where robots get stuck.
 
-- [PROJECT.md](PROJECT.md): topic choice, project idea, data sources, open items
+- [PROJECT.md](PROJECT.md): topic choice, project idea, foundational paper, open items
 - [ASSIGNMENT.md](ASSIGNMENT.md): full assignment brief and deadlines
+
+## Where the data comes from
+
+Real factory robot logs are not public, so robot movement is **simulated** by [`sim/`](sim/). It is driven by a **real production log**:
+
+- **Production log** (Levy, 2014): 225 work orders and 4,543 work sessions across 31 machines and work stations (turning and milling centres, grinders, lapping, laser marking, wire cutting, an oven, quality checks, packing) from January to March 2012.
+- Each time a work order finishes on one resource and starts on another, its parts have to be carried. That gives **2,740 part moves**, including moves out of the raw material store and into shipping, each with the real time the parts were ready.
+- **Shop floor:** the plant's floor plan is not public, so [`sim/factory.py`](sim/factory.py) generates one: rows of 4 × 3 m machine slots facing 3 m aisles, the raw material store on the left wall, shipping on the right wall, and robot parking along the bottom. Machines are placed in one of two ways:
+  - `functional`: grouped by process type (the classic job-shop layout).
+  - `flow`: placed to cut total part travel, using the move counts from the log.
+
+The simulator replays the moves faster than real time (`--speedup`, default 200×) to stand in for a busier plant. Each step is 1 s. A robot drives to the source machine's out dock, loads, carries the parts to the next machine's in dock, unloads, and parks. Robots only move into empty cells, so traffic shows up as waiting. Optional Gaussian position noise (`--noise-std`) stands in for a real robot's localization (SLAM) error.
+
+Each run writes:
+
+| File | Contents |
+|---|---|
+| `positions.csv` | One row per robot per second: `row`, `col`, `x_m`, `y_m`, `state`, `task_id`, `waiting` (+ `x_obs`, `y_obs` with noise) |
+| `tasks.csv` | One row per part move: work order, part, from/to resource, when the parts were ready (log time and sim step), assigned/picked/delivered steps, robot |
+| `flows.csv` | Number of part moves between each pair of resources |
+| `layout.json` | The floor grid, every machine's position, kind and docks, and robot parking |
+| `run_config.json` | The exact command-line settings |
 
 ## Reproducing the results
 
-_To be filled in once the code exists: Python version, `pip install -r requirements.txt`, where to put the data, and which scripts or notebooks to run in what order._
+1. Download `data.zip` from the dataset page (https://doi.org/10.4121/uuid:68726926-5ac5-4fab-b873-ee76ea412399) and put `Production_Data.csv` in `data/raw/`.
+2. Install and test:
+
+   ```bash
+   pip install -r requirements.txt
+   python -m pytest tests
+   ```
+
+3. Simulate both layouts and build the side-by-side replay page:
+
+   ```bash
+   python -m sim --layout functional --out data/sim/functional
+   python -m sim --layout flow --out data/sim/flow
+   python -m sim.replay data/sim/functional data/sim/flow --labels "Grouped by machine type" "Placed by part flow" --out data/sim/replay.html
+   ```
+
+`python -m sim --help` lists every option (fleet size, replay speed, noise, seed).
+
+## Data sources
+
+- **Production log:** Dafna Levy (2014): Production Analysis with Process Mining Technology. Version 1. 4TU.ResearchData. dataset. https://doi.org/10.4121/uuid:68726926-5ac5-4fab-b873-ee76ea412399. Used under the 4TU.ResearchData General Terms of Use (non-commercial use, with attribution to the creator). Worker IDs in the log are not used.
