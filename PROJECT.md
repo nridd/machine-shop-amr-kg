@@ -29,6 +29,24 @@ The original idea was warehouses. On 2026-12-02 it moved to **manufacturing**: r
 
 The flow layout cuts travel by 34% and move time by about 30%, but robots spend *more* of their driving time waiting, because traffic concentrates around the Quality Check 1 / Packing hub. That is a distance-vs-congestion trade-off, which ties back to the paper's multi-objective point.
 
+## Knowledge graph results (2026-12-07, one run per layout, seed 0)
+
+Graph: 3,304 nodes in 9 types (167 floor zones, 33 sites, 66 docks, 225 work orders, 43 part types, 8 robots, 2,740 moves...) and 15 relation types.
+
+- **Waiting is concentrated:** the 10 worst 3 × 3 m zones hold 80% (by type) / 86% (by flow) of all robot waiting. The worst zone is the aisle in front of QC1 in both layouts.
+- **Floor structure only partly predicts traffic:** Spearman correlation between zone betweenness (floor alone) and robot driving time is 0.44 / 0.53, and with waiting 0.24 / 0.40. The movement layer adds what the floor plan alone cannot show.
+- **Graph search explains a bottleneck:** in the flow layout, the worst zone's robot time comes mostly from QC1 → M7 (12%), QC1 → PK (9%) and QC1 → SHIP (7%), carrying cable heads and ballnuts.
+- **Recommendations agree with the optimizer:** on the by-type layout, the graph's "move closer" list is M4, M5 and M6 to QC1, which is what the flow optimizer did on its own.
+- **Robust to localization noise:**
+
+  | Positions | Same top-10 bottleneck zones | Rank agreement (waiting) | Distance driven |
+  |---|---|---|---|
+  | True | – | – | 90.8 km |
+  | 0.3 m noise | 9 / 10 | 0.95 | 94.9 km (+5%) |
+  | 1.0 m noise | 8 / 10 | 0.87 | 115.5 km (+27%) |
+
+  Bottleneck detection holds up; distance estimates inflate with noise (would need smoothing on real data).
+
 ## Foundational paper (milestone done)
 
 Loganathan, A., & Ahmad, N. S. (2023). A systematic review on recent advances in autonomous mobile robot navigation. *Engineering Science and Technology, an International Journal, 40*, Article 101343. https://doi.org/10.1016/j.jestch.2023.101343
@@ -45,9 +63,10 @@ Takeaways from the presentation that carry into the project:
 
 - [x] Decide on data: Levy (2014) production log + generated shop floor + simulated AMR movement (see README).
 - [x] Simulator for both layouts, with tests and a replay page.
-- [ ] Build the knowledge graph (`networkx`) from the floor, the log, and the movement data.
-- [ ] Graph analysis: bottleneck aisles and machines, busiest routes, robot utilization, layout recommendations.
-- [ ] Robustness: rerun the analysis with localization noise (`--noise-std`).
+- [x] Build the knowledge graph (`networkx`) from the floor, the log, and the movement data.
+- [x] Graph analysis: bottleneck zones, hub sites, routes, robot utilization, layout recommendations, zone queries.
+- [x] Robustness: rerun the analysis with localization noise (single run).
+- [ ] Statistics: 10–20 seeds per layout, confidence intervals, significance test; fleet-size sweep.
 - [ ] Add a related-work source on movement/process graphs.
 - [x] Pick the foundational paper and present it.
 - [x] Set up a standalone git repo for the project.

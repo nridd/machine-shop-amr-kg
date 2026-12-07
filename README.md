@@ -49,6 +49,27 @@ Each run writes:
 
 `python -m sim --help` lists every option (fleet size, replay speed, noise, seed).
 
+4. Build and analyze the knowledge graph for each run:
+
+   ```bash
+   python -m kg data/sim/functional --out data/kg/functional
+   python -m kg data/sim/flow --out data/kg/flow
+   ```
+
+   For the localization-noise test, simulate with `--noise-std 0.3` and add `--observed` to the `kg` command.
+
+## The knowledge graph
+
+[`kg/`](kg/) turns a run folder ([format](docs/data-format.md)) into one `networkx` graph with three layers:
+
+- **Spatial:** 3 × 3 m floor zones (`adjacent_to`), sites (machines, store, shipping) and their types, docks and parking (`located_in`), and sites within 12 m of aisle distance (`near`).
+- **Process:** work orders, part types, routings (`visits`), part flow between sites (`feeds`), and what each site works on (`processes`).
+- **Movement:** robots, one node per part move (`picks_up_at`, `delivers_to`, `carried_by`, `part_of`), the zones each move drove through (`passes_through`), plus robot crossings and waiting time on every zone.
+
+Each run writes `graph.graphml` (opens in Gephi, Neo4j or networkx), `nodes.csv` and `edges.csv`, analysis tables (bottleneck zones, hub sites, routes, machine pairs worth moving closer, robots, and what uses the worst zone), three figures, and `findings.md`.
+
+The input format is documented so real AMR fleet logs, for example from a fleet management system's position history, can replace the simulated runs.
+
 ## Data sources
 
 - **Production log:** Dafna Levy (2014): Production Analysis with Process Mining Technology. Version 1. 4TU.ResearchData. dataset. https://doi.org/10.4121/uuid:68726926-5ac5-4fab-b873-ee76ea412399. Used under the 4TU.ResearchData General Terms of Use (non-commercial use, with attribution to the creator). Worker IDs in the log are not used.
